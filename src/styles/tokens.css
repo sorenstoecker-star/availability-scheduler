@@ -1,0 +1,32 @@
+/* Every colour, space, corner and shadow is defined here once and reused everywhere. */
+:root {
+  --ink: #122C67;
+  --muted: #44557F;
+  --blue: #3C66BC;
+  --blue-deep: #254A9A;
+  --pink: #F3A0BC;
+  --pink-deep: #E8789F;
+  --line: rgba(18, 44, 103, .16);
+  --line-strong: rgba(18, 44, 103, .3);
+  --tint: rgba(18, 44, 103, .08);
+  --glass: rgba(255, 255, 255, .58);
+  --glass-strong: rgba(255, 255, 255, .82);
+  --glass-edge: rgba(255, 255, 255, .85);
+  --bg: linear-gradient(150deg, #DCE7FB 0%, #EEE6F7 52%, #FBE3EC 100%);
+  --hero: linear-gradient(140deg, #122C67 0%, #3C66BC 66%, #7E68B4 100%);
+  --ok: #1B5E38; --ok-bg: #DDF1E4;
+  --no: #A6323F; --no-bg: #FDE4E6; --no-ink: #5E1620;
+  --warn-bg: #FDE7B8; --warn-edge: #B7821A;
+  /* availability scale, 0 people to everyone */
+  --l0: rgba(255, 255, 255, .62); --l1: #D8E3F8; --l2: #B5CAF0; --l3: #93B0E8; --l4: #3C66BC; --l5: #254A9A; --l6: #122C67;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --r-sm: 14px; --r-md: 20px; --r-lg: 28px; --r-pill: 999px;
+  --shadow: 0 14px 36px rgba(40, 50, 110, .12);
+  --shadow-btn: 0 10px 24px rgba(60, 102, 188, .38);
+  --shadow-hero: 0 22px 48px rgba(60, 102, 188, .35);
+  --glow: 0 0 0 3px #fff, 0 0 0 5px var(--pink-deep), 0 5px 12px rgba(232, 120, 159, .35);
+  --font-head: 'Outfit', 'Avenir Next', 'Segoe UI', sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fast: 140ms; --smooth: 240ms;
+  --bar: 0px;
+}
