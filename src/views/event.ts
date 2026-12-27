@@ -3,13 +3,14 @@ import { frame, setBar, statusChip } from '../main';
 import { api, ApiError, type Snapshot } from '../api';
 import { getIdentity, setIdentity, celebrated, markCelebrated } from '../store';
 import { layout, tally, bestOf, level, avatarColor, initials, lengthLabel, type Person, type Col } from '../model';
-import { clock, dayKey, dayLabel, detectTz, dowLabel, timeLabel, tzName, tzOptions, tzShort } from '../tz';
+import { clockRange, rangeLabel, dayKey, dayLabel, detectTz, dowLabel, timeLabel, tzName, tzOptions, tzShort } from '../tz';
 import { party } from '../party';
 
 type View = 'mine' | 'everyone' | 'people';
 
 export function eventPage(id: string) {
-  const mq = matchMedia('(max-width: 767px)'), stackedMq = matchMedia('(max-width: 1023px)');
+  // One day at a time is for phones only. A narrow window on a computer still shows every day side by side.
+  const mq = matchMedia('(max-width: 479px), (max-width: 767px) and (hover: none)'), stackedMq = matchMedia('(max-width: 1023px)');
   const status = statusChip();
   let snap: Snapshot | null = null, loadErr: ApiError | null = null, slow = false;
   let me = getIdentity(id);
@@ -86,7 +87,7 @@ export function eventPage(id: string) {
     return [g('yes', 'check', words[0], yes), g('no', 'x', words[1], no), g('wait', 'clock', words[2], wait)];
   }
   const len = () => snap!.event.slotMinutes || 30;
-  const rowLabel = (t: number) => (len() === 30 ? timeLabel(t, tz) : `${timeLabel(t, tz)} – ${timeLabel(t + len(), tz)}`);
+  const rowLabel = (t: number) => rangeLabel(t, len(), tz);
   const range = (t: number) => `${timeLabel(t, tz)} to ${timeLabel(t + len(), tz)}`;
   function tabs() {
     const tab = (v: View, label: string) => h('a', { href: `/e/${id}?view=${v}`, 'aria-current': view === v ? 'page' : null, onclick: (e: Event) => { e.preventDefault(); if (view !== v) setView(v); } }, label);
@@ -122,7 +123,7 @@ export function eventPage(id: string) {
       if (one && !cols[0].byMin.has(row.min)) return;
       if (prev != null && row.min - prev > len()) g.append(h('div', { class: 'gap', 'aria-hidden': 'true' }));
       prev = row.min;
-      if (!one) g.append(h('div', { class: 'time' }, clock(row.min)));
+      if (!one) g.append(h('div', { class: 'time' }, clockRange(row.min, len())));
       cols.forEach((col, c) => { const t = col.byMin.get(row.min); g.append(t == null ? h('div', { class: 'none', 'aria-hidden': 'true' }) : cell(t, r, c)); });
     });
     return g;

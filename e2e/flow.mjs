@@ -58,7 +58,7 @@ try {
   await v.goto(link);
   await v.getByRole('heading', { name: 'Spring potluck planning' }).waitFor();
   assert.equal(await v.locator('#view-tz').inputValue(), 'America/New_York', 'visitor sees their own zone');
-  await v.getByText('3:00 PM').first().waitFor();            // 12:00 PT shown as 3:00 PM ET
+  await v.getByText('3:00–3:30 PM').first().waitFor();       // 12:00 PT shown as 3:00 PM ET
   await v.getByRole('button', { name: 'Save my availability' }).tap();
   await v.getByText('Add your name so people know').waitFor();
   await v.getByLabel('Your name').fill('Jonas Weber');

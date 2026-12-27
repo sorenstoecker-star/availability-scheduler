@@ -88,7 +88,7 @@ select.input { padding-right: 8px; text-overflow: ellipsis; }
 /* the availability grid */
 .gridcard { padding: var(--s3); }
 .gridscroll { overflow-x: auto; overscroll-behavior-x: contain; padding: 14px 8px 8px; margin: -14px -8px -8px; }
-.grid { --n: 5; display: grid; grid-template-columns: 70px repeat(var(--n), minmax(68px, 1fr)); gap: 8px; align-items: center; }
+.grid { --n: 5; display: grid; grid-template-columns: 112px repeat(var(--n), minmax(68px, 1fr)); gap: 8px; align-items: center; }
 .grid .colhead { text-align: center; line-height: 1.2; padding-bottom: 4px; }
 .grid .colhead b { display: block; font: 700 18px var(--font-head); }
 .grid .colhead span { font-size: 13px; color: var(--muted); }
@@ -291,3 +291,11 @@ h2 + .muted, h2 + .help, h2 + p { margin-top: 4px; }
 }
 
 @media (max-width: 1023px) { .top.pinned .bname { display: none; } }
+
+/* what each range offers */
+.offers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.offers .lead { font-weight: 600; }
+.offers .pill { padding: 4px 10px; border-radius: var(--r-pill); background: var(--l1); color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.offers.none { color: var(--no); font-weight: 600; }
+.win + .win { padding-top: 6px; }
+.grid .time { font-size: 12.5px; }

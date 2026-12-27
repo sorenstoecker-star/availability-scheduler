@@ -3,7 +3,7 @@ import { frame, go, setBar } from '../main';
 import { api } from '../api';
 import { getDraft, setDraft, setIdentity } from '../store';
 import { buildSlots, lengthLabel, SLOT_LENGTHS, type Win } from '../model';
-import { clock, detectTz, tzName, tzOptions } from '../tz';
+import { clock, clockRange, detectTz, tzName, tzOptions } from '../tz';
 
 type Draft = { step: number; len: number; title: string; name: string; tz: string; dates: string[]; windows: Win[]; perDay: boolean; dayWins: Record<string, Win[]>; month: string; created?: { id: string } };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -56,11 +56,22 @@ export function create() {
     if (!s.querySelector('option[selected]')) s.prepend(h('option', { value, selected: true }, clock(value)));
     return s;
   }
+  /** Shows the organizer exactly which times a range turns into, such as 6:00–6:45 PM. */
+  function offers(w: Win) {
+    const all: string[] = [];
+    for (let m = w.start; m + d.len <= w.end; m += d.len) all.push(clockRange(m, d.len));
+    if (!all.length) return h('div', { class: 'offers none' }, icon('alert', 15), `Shorter than ${lengthLabel(d.len)}, so this range offers nothing.`);
+    const shown = all.length > 5 ? [...all.slice(0, 3), `and ${all.length - 4} more`, all[all.length - 1]] : all;
+    const left = (w.end - w.start) % d.len;
+    return h('div', { class: 'offers' }, h('span', { class: 'lead' }, all.length === 1 ? 'People can choose:' : 'People choose from:'), shown.map((x) => h('span', { class: x.startsWith('and') ? 'etc' : 'pill' }, x)),
+      left > 0 && h('span', { class: 'etc' }, `(last ${left} min unused)`));
+  }
   function windowsEditor(list: Win[], key: string, changed: () => void) {
     const rows = list.map((w, i) => h('div', { class: 'win', role: 'group', 'aria-label': `Time range ${i + 1}` },
       h('div', { class: 'field' }, h('label', { for: `${key}s${i}` }, 'From'), timeSelect(`${key}s${i}`, w.start, 0, 1410, (v) => { w.start = v; if (w.end < v + d.len) w.end = Math.min(1440, v + Math.max(60, d.len)); changed(); })),
       h('div', { class: 'field' }, h('label', { for: `${key}e${i}` }, 'To'), timeSelect(`${key}e${i}`, w.end, w.start + (d.len % 30 ? 15 : 30), 1440, (v) => { w.end = v; changed(); })),
-      h('button', { class: 'iconbtn', type: 'button', 'aria-label': `Remove time range ${i + 1}`, disabled: list.length === 1, title: list.length === 1 ? 'Each day needs at least one time range' : null, onclick: () => { list.splice(i, 1); changed(); } }, icon('x', 18, 2.6))));
+      h('button', { class: 'iconbtn', type: 'button', 'aria-label': `Remove time range ${i + 1}`, disabled: list.length === 1, title: list.length === 1 ? 'Each day needs at least one time range' : null, onclick: () => { list.splice(i, 1); changed(); } }, icon('x', 18, 2.6)),
+      offers(w)));
     const add = h('button', { class: 'btn ghost', type: 'button', style: 'align-self: flex-start', onclick: () => {
       const last = list[list.length - 1];
       const start = Math.min(1380, last.end + 60 > 1380 ? 0 : last.end + 60);

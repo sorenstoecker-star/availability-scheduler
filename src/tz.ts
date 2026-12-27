@@ -62,3 +62,11 @@ export function tzOptions() {
     .sort((a, b) => a.off - b.off || a.label.localeCompare(b.label)).map(({ tz, label }) => ({ tz, label }));
   return zones;
 }
+
+/** A compact range of clock minutes, such as "6:00–6:45 PM" or "11:30 AM–12:15 PM". */
+export function clockRange(start: number, len: number) {
+  const a = clock(start), b = clock(start + len);
+  return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
+}
+/** The same for an instant, in a time zone. */
+export const rangeLabel = (t: number, len: number, tz: string) => clockRange(minuteOfDay(t, tz), len);
