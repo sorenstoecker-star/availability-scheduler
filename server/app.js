@@ -16,6 +16,7 @@ const same = (a, b) => {
 };
 
 export const LIMITS = { title: 120, name: 80, slots: 1500, people: 200, days: 62 };
+export const SLOT_LENGTHS = [15, 30, 45, 60, 90, 120];
 
 class Problem extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -40,7 +41,7 @@ function cleanSlots(v, allowed) {
   const uniq = [...new Set(v)];
   // Answers are trimmed to the times the event offers; an event's own times must all be valid.
   if (allowed) return uniq.filter((n) => allowed.has(n)).sort((x, y) => x - y);
-  if (!uniq.every((n) => Number.isInteger(n) && n > 0 && n % 30 === 0)) throw unreadable;
+  if (!uniq.every((n) => Number.isInteger(n) && n > 0 && n % 15 === 0)) throw unreadable;
   return uniq.sort((x, y) => x - y);
 }
 function cleanDays(v) {
@@ -52,7 +53,7 @@ function cleanDays(v) {
     }
     const windows = d.windows.map((w) => {
       const s = w?.start, e = w?.end;
-      if (!Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e > 1440 || e <= s || s % 30 || e % 30) {
+      if (!Number.isInteger(s) || !Number.isInteger(e) || s < 0 || e > 1440 || e <= s || s % 15 || e % 15) {
         throw bad('bad_window', 'Each time window must end after it starts.');
       }
       return { start: s, end: e };
@@ -62,7 +63,7 @@ function cleanDays(v) {
 }
 
 const publicPerson = (p) => ({ id: p.id, name: p.name, tz: p.tz, responded: p.responded, slots: p.slots });
-const publicEvent = (e) => ({ id: e.id, title: e.title, organizerName: e.organizer_name, tz: e.tz, days: e.days, slots: e.slots, finalSlot: e.final_slot });
+const publicEvent = (e) => ({ id: e.id, title: e.title, organizerName: e.organizer_name, tz: e.tz, days: e.days, slots: e.slots, slotMinutes: e.slot_min, finalSlot: e.final_slot });
 
 export async function buildApp({ db, logger = false, rateLimitMax = 240 } = {}) {
   const app = Fastify({ logger, bodyLimit: 256 * 1024, trustProxy: true });
@@ -95,10 +96,12 @@ export async function buildApp({ db, logger = false, rateLimitMax = 240 } = {}) 
     const days = cleanDays(b.days);
     const slots = cleanSlots(b.slots);
     if (slots.length === 0) throw bad('no_slots', 'Choose at least one time to offer.');
-    if (slots.length > LIMITS.slots) throw bad('many_slots', `That is ${slots.length} half-hour slots. Offer ${LIMITS.slots} or fewer by choosing fewer days or shorter windows.`);
+    if (slots.length > LIMITS.slots) throw bad('many_slots', `That is ${slots.length} times. Offer ${LIMITS.slots} or fewer by choosing fewer days, shorter time ranges, or longer times.`);
     const id = newId(8), adminToken = newToken(), pid = newId(10), token = newToken();
-    await db.query('INSERT INTO events (id, title, organizer_name, tz, days, slots, admin_token) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7)',
-      [id, title, organizerName, tz, JSON.stringify(days), JSON.stringify(slots), adminToken]);
+    const slotMinutes = b.slotMinutes === undefined ? 30 : b.slotMinutes;
+    if (!SLOT_LENGTHS.includes(slotMinutes)) throw bad('bad_length', 'Choose a length for each time: 15, 30, 45, 60, 90 or 120 minutes.');
+    await db.query('INSERT INTO events (id, title, organizer_name, tz, days, slots, admin_token, slot_min) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)',
+      [id, title, organizerName, tz, JSON.stringify(days), JSON.stringify(slots), adminToken, slotMinutes]);
     await db.query('INSERT INTO participants (id, event_id, name, tz, token) VALUES ($1,$2,$3,$4,$5)', [pid, id, organizerName, tz, token]);
     reply.code(201);
     return { id, adminToken, participant: { id: pid, token } };

@@ -44,3 +44,20 @@ describe('slots', () => {
     expect(initials('  maya   okafor ')).toBe('MO'); expect(initials('Cher')).toBe('C');
   });
 });
+
+describe('time length', () => {
+  const days = [{ date: '2027-01-13', windows: [{ start: 720, end: 810 }, { start: 1080, end: 1170 }] }];
+  const tz = 'America/Los_Angeles';
+  it('splits each range into times of the chosen length', () => {
+    expect(buildSlots(days, tz, 90).map((t) => timeLabel(t, tz))).toEqual(['12:00 PM', '6:00 PM']);
+    expect(buildSlots(days, tz, 15)).toHaveLength(12);
+    expect(buildSlots(days, tz, 45).map((t) => timeLabel(t, tz))).toEqual(['12:00 PM', '12:45 PM', '6:00 PM', '6:45 PM']);
+  });
+  it('drops a leftover that is too short, and offers nothing from a range that is too short', () => {
+    expect(buildSlots(days, tz, 60).map((t) => timeLabel(t, tz))).toEqual(['12:00 PM', '6:00 PM']);
+    expect(buildSlots(days, tz, 120)).toEqual([]);
+  });
+  it('only shows a gap between separate ranges', () => {
+    expect(layout(buildSlots(days, tz, 45), tz, 45).rows.map((r) => r.gap)).toEqual([false, false, true, false]);
+  });
+});

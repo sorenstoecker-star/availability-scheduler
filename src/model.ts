@@ -3,19 +3,21 @@ import { dayKey, dowLabel, mdLabel, minuteOfDay, zonedToEpochMin } from './tz';
 export type Win = { start: number; end: number };
 export type Day = { date: string; windows: Win[] };
 export type Person = { id: string; name: string; tz: string; responded: boolean; slots: number[] };
-export type Ev = { id: string; title: string; organizerName: string; tz: string; days: Day[]; slots: number[]; finalSlot: number | null };
+export type Ev = { id: string; title: string; organizerName: string; tz: string; days: Day[]; slots: number[]; slotMinutes: number; finalSlot: number | null };
+export const SLOT_LENGTHS = [15, 30, 45, 60, 90, 120];
+export const lengthLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ? '1 hour' : m === 90 ? '1 hour 30 minutes' : `${m / 60} hours`);
 
-/** Every half-hour start offered by the event, as epoch minutes. */
-export function buildSlots(days: Day[], tz: string) {
+/** The start of every time offered by the event, as epoch minutes. Each lasts `len` minutes and must fit inside its range. */
+export function buildSlots(days: Day[], tz: string, len = 30) {
   const out = new Set<number>();
-  for (const d of days) for (const w of d.windows) for (let m = w.start; m < w.end; m += 30) out.add(zonedToEpochMin(d.date, m, tz));
+  for (const d of days) for (const w of d.windows) for (let m = w.start; m + len <= w.end; m += len) out.add(zonedToEpochMin(d.date, m, tz));
   return [...out].sort((a, b) => a - b);
 }
 
 export type Col = { key: string; dow: string; md: string; first: number; byMin: Map<number, number> };
 export type Layout = { cols: Col[]; rows: { min: number; gap: boolean }[] };
 /** Slots laid out for a viewer: one column per local day, one row per local time of day. */
-export function layout(slots: number[], tz: string): Layout {
+export function layout(slots: number[], tz: string, len = 30): Layout {
   const cols = new Map<string, Col>();
   const mins = new Set<number>();
   for (const t of slots) {
@@ -26,7 +28,7 @@ export function layout(slots: number[], tz: string): Layout {
     mins.add(min);
   }
   const sorted = [...mins].sort((a, b) => a - b);
-  return { cols: [...cols.values()].sort((a, b) => a.first - b.first), rows: sorted.map((min, i) => ({ min, gap: i > 0 && min - sorted[i - 1] > 30 })) };
+  return { cols: [...cols.values()].sort((a, b) => a.first - b.first), rows: sorted.map((min, i) => ({ min, gap: i > 0 && min - sorted[i - 1] > len })) };
 }
 
 export function tally(people: Person[]) {

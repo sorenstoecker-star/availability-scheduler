@@ -3,7 +3,8 @@
 Find a time that works for a group. An organizer creates an event in three steps and shares one link.
 Anyone with the link adds their times, with no sign-up, and the grid shows when the most people are free.
 
-- Several time windows per day (for example 12:00 to 1:30 and 6:00 to 7:30)
+- Several time ranges per day (for example 12:00 to 1:30 and 6:00 to 7:30)
+- The organizer chooses how long each time is: 15, 30, 45, 60, 90 or 120 minutes
 - Every person sees times in their own time zone; the organizer can set anyone's zone
 - The organizer picks the final time; everyone sees it
 

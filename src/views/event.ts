@@ -2,7 +2,7 @@ import { h, icon, toast, copyText } from '../dom';
 import { frame, setBar, statusChip } from '../main';
 import { api, ApiError, type Snapshot } from '../api';
 import { getIdentity, setIdentity, celebrated, markCelebrated } from '../store';
-import { layout, tally, bestOf, level, avatarColor, initials, type Person, type Col } from '../model';
+import { layout, tally, bestOf, level, avatarColor, initials, lengthLabel, type Person, type Col } from '../model';
 import { clock, dayKey, dayLabel, detectTz, dowLabel, timeLabel, tzName, tzOptions, tzShort } from '../tz';
 import { party } from '../party';
 
@@ -85,7 +85,9 @@ export function eventPage(id: string) {
     const g = (cls: string, ic: string, label: string, list: Person[]) => list.length > 0 && h('section', { class: 'group ' + cls }, h('h3', null, icon(ic, 18, ic === 'clock' ? 2.4 : 3), `${label} · ${list.length}`), h('div', { class: 'plist' }, list.map((p) => personEl(p, t))));
     return [g('yes', 'check', words[0], yes), g('no', 'x', words[1], no), g('wait', 'clock', words[2], wait)];
   }
-  const range = (t: number) => `${timeLabel(t, tz)} to ${timeLabel(t + 30, tz)}`;
+  const len = () => snap!.event.slotMinutes || 30;
+  const rowLabel = (t: number) => (len() === 30 ? timeLabel(t, tz) : `${timeLabel(t, tz)} – ${timeLabel(t + len(), tz)}`);
+  const range = (t: number) => `${timeLabel(t, tz)} to ${timeLabel(t + len(), tz)}`;
   function tabs() {
     const tab = (v: View, label: string) => h('a', { href: `/e/${id}?view=${v}`, 'aria-current': view === v ? 'page' : null, onclick: (e: Event) => { e.preventDefault(); if (view !== v) setView(v); } }, label);
     return h('nav', { class: 'tabs', 'aria-label': 'Event views' }, tab('mine', 'My availability'), tab('everyone', 'Everyone\'s availability'));
@@ -118,7 +120,7 @@ export function eventPage(id: string) {
     let prev: number | null = null;
     rows.forEach((row, r) => {
       if (one && !cols[0].byMin.has(row.min)) return;
-      if (prev != null && row.min - prev > 30) g.append(h('div', { class: 'gap', 'aria-hidden': 'true' }));
+      if (prev != null && row.min - prev > len()) g.append(h('div', { class: 'gap', 'aria-hidden': 'true' }));
       prev = row.min;
       if (!one) g.append(h('div', { class: 'time' }, clock(row.min)));
       cols.forEach((col, c) => { const t = col.byMin.get(row.min); g.append(t == null ? h('div', { class: 'none', 'aria-hidden': 'true' }) : cell(t, r, c)); });
@@ -151,7 +153,7 @@ export function eventPage(id: string) {
 
   // ---------- my availability
   function mineView(main: HTMLElement) {
-    const { event } = snap!, lay = layout(event.slots, tz), one = mq.matches;
+    const { event } = snap!, lay = layout(event.slots, tz, len()), one = mq.matches;
     const cur = currentCol(lay.cols);
     const count = h('span', { class: 'head', style: 'font-size: 20px' }), state = h('span', { class: 'muted' });
     const paintMeta = () => { const n = draft.size; count.textContent = `${n} ${n === 1 ? 'time' : 'times'} selected`; state.textContent = saving ? 'Saving…' : dirty ? 'Not saved yet' : mine()?.responded ? 'Saved' : 'Not saved yet'; updateStatus(); };
@@ -171,8 +173,8 @@ export function eventPage(id: string) {
     const dayHead = one ? h('h2', { class: 'dayhead' }) : null;
     if (dayHead) dayHead.textContent = headText();
     let mouseMode: boolean | null = null, painted = -1e9;
-    const cell = (t: number, r: number, c: number) => h('button', { class: 'slot mine', type: 'button', 'data-t': t, 'data-r': r, 'data-c': c, 'aria-pressed': String(draft.has(t)), 'aria-label': `${dayLabel(t, tz)}, ${timeLabel(t, tz)}` },
-      h('span', { class: 't' }, timeLabel(t, tz)), h('span', { class: 'on' }, icon('check', 16, 3), h('span', { class: 'word' }, 'Available')), h('span', { class: 'off' }, h('span', { class: 'plus' }, icon('plus', 15, 2.4)), h('span', { class: 'word' }, 'Tap to add')));
+    const cell = (t: number, r: number, c: number) => h('button', { class: 'slot mine', type: 'button', 'data-t': t, 'data-r': r, 'data-c': c, 'aria-pressed': String(draft.has(t)), 'aria-label': `${dayLabel(t, tz)}, ${range(t)}` },
+      h('span', { class: 't' }, rowLabel(t)), h('span', { class: 'on' }, icon('check', 16, 3), h('span', { class: 'word' }, 'Available')), h('span', { class: 'off' }, h('span', { class: 'plus' }, icon('plus', 15, 2.4)), h('span', { class: 'word' }, 'Tap to add')));
     const g = grid(one ? [cur] : lay.cols, lay.rows, one, 'Your availability. Press Space to mark a time as free.', cell);
     const slotAt = (x: number, y: number) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest?.('.slot.mine') as HTMLElement | null;
     // Mouse and pen: press and drag paints straight away.
@@ -231,7 +233,7 @@ export function eventPage(id: string) {
     };
     const who = h('div', { class: 'glass stack' },
       h('div', { class: 'field' }, h('label', { for: 'who' }, 'Your name'),
-        h('input', { class: 'input', id: 'who', value: name, maxlength: 80, autocomplete: 'name', placeholder: 'For example, Sam Rivera', 'aria-invalid': nameErr ? 'true' : null, 'aria-describedby': nameErr ? 'who-err' : null, oninput: (e: any) => { name = e.target.value; if (mine() && name !== mine()!.name) { dirty = true; paintMeta(); } }, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') save(); } }),
+        h('input', { class: 'input', id: 'who', value: name, maxlength: 80, autocomplete: 'name', placeholder: 'For example, Sam Rivera', 'aria-invalid': nameErr ? 'true' : null, 'aria-describedby': nameErr ? 'who-err' : null, oninput: (e: any) => { name = e.target.value; if (nameErr && name.trim()) { nameErr = ''; e.target.removeAttribute('aria-invalid'); document.getElementById('who-err')?.remove(); } if (mine() && name !== mine()!.name) { dirty = true; paintMeta(); } }, onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') save(); } }),
         nameErr && h('div', { class: 'err', id: 'who-err' }, icon('alert', 16), nameErr)),
       h('div', { class: 'help', style: 'font-size: 14px; color: var(--muted)' }, `Times are shown in ${tzName(tz)}. To change that, use the time zone menu at the top.`));
     const actions = h('div', { class: 'actionbar pinned' }, h('div', { class: 'meta', style: 'align-items: baseline' }, count, state),
@@ -252,7 +254,7 @@ export function eventPage(id: string) {
   // ---------- everyone's availability
   function everyoneView(main: HTMLElement) {
     const { event } = snap!, one = mq.matches;
-    const lay = layout(event.slots, tz);
+    const lay = layout(event.slots, tz, len());
     let counts = tally(people()), best = bestOf(event.slots, counts);
     if (sel == null || !event.slots.includes(sel)) sel = dayPick ? null : best.slot;
     const cur = currentCol(lay.cols, sel ?? best.slot);
@@ -263,14 +265,14 @@ export function eventPage(id: string) {
       const t = +b.dataset.t!, n = counts.get(t) || 0, isBest = t === best.slot;
       b.dataset.l = String(level(n, total()));
       b.classList.toggle('best', isBest); b.classList.toggle('sel', t === sel); b.setAttribute('aria-pressed', String(t === sel));
-      b.setAttribute('aria-label', `${dayLabel(t, tz)}, ${timeLabel(t, tz)}, ${n} of ${total()} available${isBest ? ', best time' : ''}`);
+      b.setAttribute('aria-label', `${dayLabel(t, tz)}, ${range(t)}, ${n} of ${total()} available${isBest ? ', best time' : ''}`);
       b.querySelector('.c')!.textContent = String(n); b.querySelector('.of')!.textContent = ` of ${total()}`;
       const badge = b.querySelector('.badge');
       if (isBest && !badge) b.querySelector('.r')!.prepend(h('span', { class: 'badge' }, icon('star', 12), 'Best'));
       if (!isBest && badge) badge.remove();
     };
     const cell = (t: number, r: number, c: number) => {
-      const b = h('button', { class: 'slot', type: 'button', 'data-t': t, 'data-r': r, 'data-c': c }, h('span', { class: 't' }, timeLabel(t, tz)), h('span', { class: 'r' }, h('span', null, h('span', { class: 'c' }), h('span', { class: 'of' }))), h('span', { class: 'selmark' }, icon('check', 11, 3.6)));
+      const b = h('button', { class: 'slot', type: 'button', 'data-t': t, 'data-r': r, 'data-c': c }, h('span', { class: 't' }, rowLabel(t)), h('span', { class: 'r' }, h('span', null, h('span', { class: 'c' }), h('span', { class: 'of' }))), h('span', { class: 'selmark' }, icon('check', 11, 3.6)));
       paint(b); return b;
     };
     const g = grid(one ? [cur] : lay.cols, lay.rows, one, 'Everyone\'s availability. Choose a time to see who can make it.', cell);
@@ -326,7 +328,7 @@ export function eventPage(id: string) {
     const ics = () => {
       const z = (m: number) => new Date(m * 60000).toISOString().replace(/[-:]|\.\d{3}/g, '');
       const esc = (s: string) => s.replace(/([\\;,])/g, '\\$1').replace(/\n/g, '\\n');
-      const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//availability-scheduler//EN', 'BEGIN:VEVENT', `UID:${id}@${location.host}`, `DTSTAMP:${z(Math.floor(Date.now() / 60000))}`, `DTSTART:${z(t)}`, `DTEND:${z(t + 30)}`, `SUMMARY:${esc(event.title)}`, `URL:${url()}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//availability-scheduler//EN', 'BEGIN:VEVENT', `UID:${id}@${location.host}`, `DTSTAMP:${z(Math.floor(Date.now() / 60000))}`, `DTSTART:${z(t)}`, `DTEND:${z(t + len())}`, `SUMMARY:${esc(event.title)}`, `URL:${url()}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
       const a = h('a', { href: URL.createObjectURL(new Blob([body], { type: 'text/calendar' })), download: 'event.ics' }) as HTMLAnchorElement;
       document.body.append(a); a.click(); a.remove();
       toast('Calendar file downloaded. Open it to add the event.');
@@ -383,7 +385,7 @@ export function eventPage(id: string) {
   function paintHead() {
     if (!headSub || !snap) return;
     const answered = people().filter((p) => p.responded).length;
-    headSub.replaceChildren(h('span', null, `Set up by ${snap.event.organizerName} · ${answered} of ${people().length} ${people().length === 1 ? 'person has' : 'people have'} responded`),
+    headSub.replaceChildren(h('span', null, `Set up by ${snap.event.organizerName} · ${lengthLabel(len())} each · ${answered} of ${people().length} ${people().length === 1 ? 'person has' : 'people have'} responded`),
       h('button', { class: 'linkbtn', type: 'button', onclick: copyLink }, icon('link', 16), 'Copy link'),
       ...(isAdmin() && view !== 'people' ? [h('button', { class: 'linkbtn', type: 'button', id: 'people-link', onclick: () => setView('people') }, icon('globe', 16), 'People and time zones')] : []));
     updateStatus();

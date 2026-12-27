@@ -2,17 +2,17 @@ import { h, icon, toast, copyText } from '../dom';
 import { frame, go, setBar } from '../main';
 import { api } from '../api';
 import { getDraft, setDraft, setIdentity } from '../store';
-import { buildSlots, type Win } from '../model';
+import { buildSlots, lengthLabel, SLOT_LENGTHS, type Win } from '../model';
 import { clock, detectTz, tzName, tzOptions } from '../tz';
 
-type Draft = { step: number; title: string; name: string; tz: string; dates: string[]; windows: Win[]; perDay: boolean; dayWins: Record<string, Win[]>; month: string; created?: { id: string } };
+type Draft = { step: number; len: number; title: string; name: string; tz: string; dates: string[]; windows: Win[]; perDay: boolean; dayWins: Record<string, Win[]>; month: string; created?: { id: string } };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const LABELS = ['Name it', 'Choose times', 'Share the link'];
 
 export function create() {
   document.title = 'Create an event · FPV Ventures';
   const today = new Date();
-  const d: Draft = { step: 0, title: '', name: '', tz: detectTz(), dates: [], windows: [{ start: 18 * 60, end: 19 * 60 + 30 }], perDay: false, dayWins: {}, month: iso(today).slice(0, 7), ...(getDraft() || {}) };
+  const d: Draft = { step: 0, len: 30, title: '', name: '', tz: detectTz(), dates: [], windows: [{ start: 18 * 60, end: 19 * 60 + 30 }], perDay: false, dayWins: {}, month: iso(today).slice(0, 7), ...(getDraft() || {}) };
   let errors: Record<string, string> = {};
   let busy = false, failure = '';
   const save = () => setDraft(d);
@@ -51,18 +51,20 @@ export function create() {
 
   function timeSelect(id: string, value: number, from: number, to: number, on: (v: number) => void) {
     const s = h('select', { class: 'input', id, onchange: (e: any) => on(+e.target.value) }) as HTMLSelectElement;
-    for (let m = from; m <= to; m += 30) s.append(h('option', { value: m, selected: m === value }, m === 1440 ? '12:00 AM (midnight)' : clock(m)));
+    const by = d.len % 30 ? 15 : 30;
+    for (let m = from; m <= to; m += by) s.append(h('option', { value: m, selected: m === value }, m === 1440 ? '12:00 AM (midnight)' : clock(m)));
+    if (!s.querySelector('option[selected]')) s.prepend(h('option', { value, selected: true }, clock(value)));
     return s;
   }
   function windowsEditor(list: Win[], key: string, changed: () => void) {
     const rows = list.map((w, i) => h('div', { class: 'win', role: 'group', 'aria-label': `Time range ${i + 1}` },
-      h('div', { class: 'field' }, h('label', { for: `${key}s${i}` }, 'From'), timeSelect(`${key}s${i}`, w.start, 0, 1410, (v) => { w.start = v; if (w.end <= v) w.end = Math.min(1440, v + 60); changed(); })),
-      h('div', { class: 'field' }, h('label', { for: `${key}e${i}` }, 'To'), timeSelect(`${key}e${i}`, w.end, w.start + 30, 1440, (v) => { w.end = v; changed(); })),
+      h('div', { class: 'field' }, h('label', { for: `${key}s${i}` }, 'From'), timeSelect(`${key}s${i}`, w.start, 0, 1410, (v) => { w.start = v; if (w.end < v + d.len) w.end = Math.min(1440, v + Math.max(60, d.len)); changed(); })),
+      h('div', { class: 'field' }, h('label', { for: `${key}e${i}` }, 'To'), timeSelect(`${key}e${i}`, w.end, w.start + (d.len % 30 ? 15 : 30), 1440, (v) => { w.end = v; changed(); })),
       h('button', { class: 'iconbtn', type: 'button', 'aria-label': `Remove time range ${i + 1}`, disabled: list.length === 1, title: list.length === 1 ? 'Each day needs at least one time range' : null, onclick: () => { list.splice(i, 1); changed(); } }, icon('x', 18, 2.6))));
     const add = h('button', { class: 'btn ghost', type: 'button', style: 'align-self: flex-start', onclick: () => {
       const last = list[list.length - 1];
       const start = Math.min(1380, last.end + 60 > 1380 ? 0 : last.end + 60);
-      list.push({ start, end: Math.min(1440, start + 60) }); changed();
+      list.push({ start, end: Math.min(1440, start + Math.max(60, d.len)) }); changed();
     } }, icon('plus', 18, 2.6), 'Add another time range');
     return [rows, add];
   }
@@ -93,10 +95,12 @@ export function create() {
     }
     const sum = h('div', { class: 'help', style: 'font-weight: 600', 'aria-live': 'polite' });
     function summary() {
-      const n = buildSlots(days(), d.tz).length, dn = d.dates.length;
-      sum.textContent = dn === 0 ? 'No days chosen yet.' : `${dn} ${dn === 1 ? 'day' : 'days'}${d.perDay ? '' : `, ${d.windows.length} time ${d.windows.length === 1 ? 'range' : 'ranges'} a day`}: ${n} half-hour ${n === 1 ? 'time' : 'times'} in total.`;
+      const n = buildSlots(days(), d.tz, d.len).length, dn = d.dates.length;
+      sum.textContent = dn === 0 ? 'No days chosen yet.' : `${dn} ${dn === 1 ? 'day' : 'days'}${d.perDay ? '' : `, ${d.windows.length} time ${d.windows.length === 1 ? 'range' : 'ranges'} a day`}: ${n} ${n === 1 ? 'time' : 'times'} of ${lengthLabel(d.len)} in total.${short() ? ' Some ranges are shorter than that, so they offer nothing.' : ''}`;
     }
     const changed = () => { save(); render(); };
+    const short = () => days().some((x) => x.windows.some((w) => w.end - w.start < d.len));
+    const lenSel = h('select', { class: 'input', id: 'slot-len', onchange: (e: any) => { d.len = +e.target.value; changed(); } }, SLOT_LENGTHS.map((m) => h('option', { value: m, selected: m === d.len }, lengthLabel(m))));
     const tzSel = h('select', { class: 'input', id: 'org-tz', onchange: (e: any) => { d.tz = e.target.value; changed(); } }, tzOptions().map((z) => h('option', { value: z.tz, selected: z.tz === d.tz }, z.label)));
     const perDay = d.perDay ? [...d.dates].sort().map((date) => {
       if (!d.dayWins[date]) d.dayWins[date] = d.windows.map((w) => ({ ...w }));
@@ -105,13 +109,14 @@ export function create() {
     }) : null;
     const next = async () => {
       failure = '';
-      const ds = days(), slots = buildSlots(ds, d.tz);
+      const ds = days(), slots = buildSlots(ds, d.tz, d.len);
       if (!ds.length) failure = 'Choose at least one day on the calendar.';
-      else if (slots.length > 1500) failure = `That is ${slots.length} half-hour times, and the most an event can offer is 1,500. Choose fewer days or shorter time ranges.`;
+      else if (!slots.length) failure = `Every time range is shorter than ${lengthLabel(d.len)}. Make a range longer, or choose a shorter length.`;
+      else if (slots.length > 1500) failure = `That is ${slots.length} times, and the most an event can offer is 1,500. Choose fewer days, shorter time ranges, or a longer length.`;
       if (failure) { render(); document.getElementById('create-err')?.focus(); return; }
       busy = true; render();
       try {
-        const r = await api.create({ title: d.title, organizerName: d.name, tz: d.tz, days: ds, slots });
+        const r = await api.create({ title: d.title, organizerName: d.name, tz: d.tz, days: ds, slots, slotMinutes: d.len });
         setIdentity(r.id, { pid: r.participant.id, token: r.participant.token, admin: r.adminToken, tz: d.tz });
         d.created = { id: r.id }; d.step = 2; save();
       } catch (e: any) { failure = e.message; }
@@ -129,6 +134,8 @@ export function create() {
           cal, h('div', { class: 'help' }, 'Tap the days you want. With a mouse you can also drag across several.')),
         h('section', { class: 'glass side stack', style: 'flex: 1 1 320px', 'aria-label': 'Times of day' },
           h('div', null, h('h2', null, 'Times of day'), h('div', { class: 'help', style: 'padding-top: 4px; font-size: 14px; color: var(--muted)' }, 'Offer one time range or several on the same day, such as lunch and early evening. People are only asked about these times.')),
+          h('div', { class: 'field' }, h('label', { for: 'slot-len' }, 'Length of each time'), lenSel,
+            h('div', { class: 'help' }, 'Each range is split into times of this length for people to choose from.')),
           d.perDay ? perDay : windowsEditor(d.windows, 'w', changed),
           h('button', { class: 'linkbtn', type: 'button', 'aria-pressed': String(d.perDay), onclick: () => { d.perDay = !d.perDay; changed(); } }, d.perDay ? 'Use the same times every day' : 'Use different times on some days'),
           h('div', { class: 'field', style: 'border-top: 2px dashed var(--line); padding-top: var(--s4)' }, h('label', { for: 'org-tz' }, 'Your time zone'), tzSel,

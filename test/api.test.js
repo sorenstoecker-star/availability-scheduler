@@ -25,6 +25,16 @@ describe('events', () => {
     expect(JSON.stringify(g.body)).not.toContain(c.body.adminToken);
     expect(JSON.stringify(g.body)).not.toContain(c.body.participant.token);
   });
+  it('keeps the chosen length of each time, defaulting to 30 minutes', async () => {
+    const d = await call('POST', '/api/events', base);
+    expect((await call('GET', `/api/events/${d.body.id}`)).body.event.slotMinutes).toBe(30);
+    const c = await call('POST', '/api/events', { ...base, slotMinutes: 90 });
+    expect(c.status).toBe(201);
+    expect((await call('GET', `/api/events/${c.body.id}`)).body.event.slotMinutes).toBe(90);
+    const bad = await call('POST', '/api/events', { ...base, slotMinutes: 20 });
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toMatch(/length/);
+  });
   it('explains what is wrong with a bad event', async () => {
     expect((await call('POST', '/api/events', { ...base, title: '  ' })).body.message).toMatch(/event name/);
     expect((await call('POST', '/api/events', { ...base, slots: [] })).body.message).toMatch(/at least one time/);

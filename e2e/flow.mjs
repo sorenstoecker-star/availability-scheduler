@@ -30,7 +30,7 @@ try {
   await p.getByRole('button', { name: 'Add another time range' }).click();
   await p.getByLabel('From').nth(1).selectOption('1080');
   await p.getByLabel('To', { exact: true }).nth(1).selectOption('1170');
-  await p.getByText('3 days, 2 time ranges a day: 18 half-hour times in total.').waitFor();
+  await p.getByText('3 days, 2 time ranges a day: 18 times of 30 minutes in total.').waitFor();
   await p.getByRole('button', { name: 'Create event and get the link' }).click();
   const link = await p.getByLabel('Link to share').inputValue();
   assert.match(link, /\/e\/[a-z0-9]+$/);
@@ -84,6 +84,7 @@ try {
   const y1 = await v.evaluate(() => scrollY);
   assert.ok(y0 > 0 && y1 < y0, `a plain swipe on the grid scrolls the page (${y0} -> ${y1})`);
   assert.equal(await v.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways page scroll');
+  await v.waitForTimeout(700); // let the swipe's momentum scroll settle; a tap during it only stops the scroll
   await v.getByRole('button', { name: 'Save my availability' }).tap();
   await v.getByText('Saved. Here\'s how everyone lines up.').waitFor();
   const robotMs = Date.now() - t0;
@@ -117,4 +118,4 @@ try {
 
   assert.deepEqual(errors.filter((e) => !/404/.test(e)), [], 'no browser errors');
   console.log(`PASS  full flow. Link to saved (automated, phone): ${(robotMs / 1000).toFixed(1)}s.`);
-} catch (e) { console.error('FAIL', e); process.exitCode = 1; } finally { await browser.close(); await stop(); }
+} catch (e) { if (process.env.DEBUG_SHOT) for (const c of browser.contexts()) for (const [i, pg] of c.pages().entries()) await pg.screenshot({ path: `${process.env.DEBUG_SHOT}-${browser.contexts().indexOf(c)}${i}.png` }).catch(() => {}); console.error('FAIL', e); process.exitCode = 1; } finally { await browser.close(); await stop(); }

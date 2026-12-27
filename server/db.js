@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS participants (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS participants_event ON participants(event_id);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS slot_min integer NOT NULL DEFAULT 30;
 `;
 
 export async function createDb(url = process.env.DATABASE_URL) {
