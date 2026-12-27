@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { startServer } from './server.mjs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
-const { base, stop } = await startServer();
+// Set BASE to check a deployed site, for example BASE=https://example.up.railway.app
+const { base, stop } = process.env.BASE ? { base: process.env.BASE.replace(/\/$/, ''), stop: async () => {} } : await startServer();
 const browser = await chromium.launch();
 const errors = [];
 const watch = (page) => { page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); };
