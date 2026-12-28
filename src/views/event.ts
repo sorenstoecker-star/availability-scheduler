@@ -20,6 +20,7 @@ export function eventPage(id: string) {
   let sel: number | null = null, dayPick: string | null = null, flash = '';
   let alive = true, sig = '';
   let refreshEveryone: (() => void) | null = null;
+  let showDone = false;
 
   const people = () => snap!.participants;
   const mine = () => (me.pid ? people().find((p) => p.id === me.pid) : undefined);
@@ -285,6 +286,17 @@ export function eventPage(id: string) {
       try { snap = await api.finalize(id, t, me.admin!); sig = JSON.stringify(snap); render(); document.getElementById('main')?.focus({ preventScroll: true }); scrollTo(0, 0); }
       catch (e: any) { toast(e.message); }
     };
+    /** Who has answered and who hasn't, for the whole event (not just the selected time). */
+    function responses() {
+      const wait = people().filter((p) => !p.responded), done = people().filter((p) => p.responded);
+      const list = (ps: Person[]) => h('div', { class: 'plist' }, ps.map((p) => h('div', { class: 'person' }, avatar(p), h('span', { class: 'n' }, p.name, p.id === me.pid && h('small', null, 'You')))));
+      return h('section', { class: 'glass stack', id: 'responses', 'aria-label': 'Who has responded' },
+        h('h2', null, wait.length ? `Waiting on ${wait.length} of ${total()}` : total() === 1 ? 'One response so far' : `All ${total()} have responded`),
+        wait.length > 0 && h('div', { class: 'group wait' }, h('h3', null, icon('clock', 18, 2.4), `No response yet · ${wait.length}`), list(wait)),
+        done.length > 0 && h('details', { class: 'group yes', open: showDone, ontoggle: (e: any) => { showDone = e.target.open; balance(); } }, h('summary', null, icon('check', 18, 3), `Responded · ${done.length}`), list(done)),
+        isAdmin() && h('p', { class: 'help', style: 'font-size: 14px; color: var(--muted)' }, 'Only people who are on the list can show as waiting. ',
+          h('button', { class: 'linkbtn', type: 'button', style: 'min-height: 0; display: inline; font-size: 14px', onclick: () => setView('people') }, 'Add the people you invited'), ' to see who still needs to respond.'));
+    }
     function paintSide() {
       const answered = people().filter((p) => p.responded).length, t = sel as number;
       const kids: any[] = [];
@@ -300,6 +312,7 @@ export function eventPage(id: string) {
           h('div', null, h('div', { class: 'eyebrow' }, h('span', { class: 'selmark on' }, icon('check', 11, 3.6)), 'Selected time'), h('h2', null, dayLabel(t, tz)), h('div', { class: 'muted', style: 'font-size: 15px' }, `${range(t)} · ${counts.get(t) || 0} of ${total()} available`)),
           groups(t, ['Available', 'Not available', 'No response yet'])));
       }
+      kids.splice(1, 0, responses());
       const bar = h('div', { class: 'actionbar pinned' });
       if (isAdmin() && answered > 0) bar.append(h('button', { class: 'btn primary wide', type: 'button', id: 'finalize', onclick: () => finalize(t) }, `Finalize ${dowLabel(t, tz)}, ${timeLabel(t, tz)}`));
       else if (isAdmin() && mine()?.responded) bar.append(h('button', { class: 'btn primary wide', type: 'button', onclick: copyLink }, icon('copy', 19), 'Copy link'));

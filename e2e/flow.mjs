@@ -103,7 +103,9 @@ try {
   await p.getByRole('button', { name: 'Back to everyone\'s availability' }).last().click();
   await p.getByText('2 of 3 people have responded').waitFor();
   await p.locator('.slot.best').click();
-  await p.getByText('No response yet · 1').waitFor();
+  await p.getByRole('region', { name: 'Who can make the selected time' }).getByText('No response yet · 1').waitFor();
+  await p.getByRole('heading', { name: 'Waiting on 1 of 3' }).waitFor();          // who hasn't responded, for the whole event
+  await p.locator('#responses').getByText('Priya Raman').waitFor();
   await p.locator('#finalize').click();
   await p.getByText('It\'s set').waitFor();
   assert.equal(await p.locator('#party').count(), 1, 'celebration plays');

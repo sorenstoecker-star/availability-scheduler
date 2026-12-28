@@ -299,3 +299,10 @@ h2 + .muted, h2 + .help, h2 + p { margin-top: 4px; }
 .offers.none { color: var(--no); font-weight: 600; }
 .win + .win { padding-top: 6px; }
 .grid .time { font-size: 12.5px; }
+
+/* who has responded */
+#responses summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; font-size: 14px; color: var(--ok); cursor: pointer; list-style: none; }
+#responses summary::-webkit-details-marker { display: none; }
+#responses summary::after { content: 'Show'; margin-left: auto; font-size: 13px; color: var(--blue-deep); text-decoration: underline; text-underline-offset: 3px; }
+#responses details[open] summary::after { content: 'Hide'; }
+#responses details .plist { padding-top: 6px; }
