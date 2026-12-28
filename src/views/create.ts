@@ -128,7 +128,7 @@ export function create() {
       busy = true; render();
       try {
         const r = await api.create({ title: d.title, organizerName: d.name, tz: d.tz, days: ds, slots, slotMinutes: d.len });
-        setIdentity(r.id, { pid: r.participant.id, token: r.participant.token, admin: r.adminToken, tz: d.tz });
+        setIdentity(r.id, { pid: r.participant.id, token: r.participant.token, admin: r.adminToken, tz: d.tz, title: d.title.trim(), seen: Date.now() });
         d.created = { id: r.id }; d.step = 2; save();
       } catch (e: any) { failure = e.message; }
       busy = false; render();

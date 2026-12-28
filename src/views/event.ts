@@ -1,7 +1,7 @@
 import { h, icon, toast, copyText } from '../dom';
 import { frame, setBar, statusChip } from '../main';
 import { api, ApiError, type Snapshot } from '../api';
-import { getIdentity, setIdentity, celebrated, markCelebrated } from '../store';
+import { getIdentity, setIdentity, forgetEvent, celebrated, markCelebrated } from '../store';
 import { layout, tally, bestOf, level, avatarColor, initials, lengthLabel, type Person, type Col } from '../model';
 import { clockRange, rangeLabel, dayKey, dayLabel, detectTz, dowLabel, timeLabel, tzName, tzOptions, tzShort } from '../tz';
 import { party } from '../party';
@@ -36,6 +36,7 @@ export function eventPage(id: string) {
       const s = JSON.stringify(next);
       const changed = s !== sig;
       sig = s; snap = next; loadErr = null;
+      me = { ...me, title: next.event.title, seen: Date.now(), final: next.event.finalSlot != null }; remember();
       if (first) {
         const p = mine();
         if (me.pid && !p) { me = { admin: me.admin, tz: me.tz }; remember(); }
@@ -49,6 +50,7 @@ export function eventPage(id: string) {
       }
     } catch (e: any) {
       if (!alive || !first) return;
+      if (e instanceof ApiError && e.status === 404) forgetEvent(id);
       loadErr = e instanceof ApiError ? e : new ApiError(0, 'offline', 'You seem to be offline. Check your connection, then try again.');
       render();
     }

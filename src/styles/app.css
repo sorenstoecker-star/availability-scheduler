@@ -306,3 +306,16 @@ h2 + .muted, h2 + .help, h2 + p { margin-top: 4px; }
 #responses summary::after { content: 'Show'; margin-left: auto; font-size: 13px; color: var(--blue-deep); text-decoration: underline; text-underline-offset: 3px; }
 #responses details[open] summary::after { content: 'Hide'; }
 #responses details .plist { padding-top: 6px; }
+
+/* home: your events, installing */
+.evlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s3); }
+.evcard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: var(--s4); min-height: 76px; color: var(--ink); text-decoration: none; transition: transform var(--fast), background-color var(--fast); }
+.evcard:hover { background: var(--glass-strong); transform: translateY(-1px); }
+.evcard .evtitle { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evcard .evmeta { grid-column: 1; font-size: 14px; color: var(--muted); }
+.evcard .ico { grid-column: 2; grid-row: 1 / span 2; }
+.install { font-size: 14px; max-width: 60ch; }
+.install:empty { display: none; }
+/* installed app: keep clear of the phone's status bar and home indicator */
+@media (display-mode: standalone) { .top { padding-top: env(safe-area-inset-top); } }
+@media (max-width: 767px) { .has-events .homehero > .glass, .has-events .numbered { display: none; } .has-events .homehero { padding-top: 0; } .has-events h1.big { font-size: 30px; } }
